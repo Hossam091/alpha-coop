@@ -1,0 +1,77 @@
+extends Node2D
+## VIEW LAYER - one of these per device.
+##
+## Holds only what one screen needs: one camera (its own player or players) and
+## the HUD. It reads the world's state and pushes the visible range back so the
+## world knows how much endless ground to keep built. It never changes game rules.
+##
+## Per-device co-op: each phone gets world state + exactly one of these, bound to
+## its own player index. Local co-op uses one view bound to both indices, which is
+## why it is a test harness and not the product.
+
+var world: Node = null
+var follow_indices: Array[int] = []
+var _bound: bool = false
+
+@onready var _camera: Camera2D = $Camera
+@onready var _wave_label: Label = $HUD/WaveLabel
+@onready var _score_label: Label = $HUD/ScoreLabel
+@onready var _hp_label: Label = $HUD/HpLabel
+@onready var _hp_bar: ColorRect = $HUD/HpBar
+@onready var _mode_label: Label = $HUD/ModeLabel
+@onready var _game_over_panel: ColorRect = $HUD/GameOver
+@onready var _game_over_stats: Label = $HUD/GameOver/Stats
+
+func bind(world_node: Node, indices: Array) -> void:
+	world = world_node
+	follow_indices.clear()
+	for index in indices:
+		follow_indices.append(int(index))
+	if not _bound:
+		world.score_changed.connect(_on_score_changed)
+		world.goal_changed.connect(_on_goal_changed)
+		world.wave_changed.connect(_on_wave_changed)
+		_bound = true
+	_camera.snap_to(_target_points())
+	_mode_label.text = "Single player" if follow_indices.size() == 1 else "Local co-op (test)"
+	_on_score_changed(world.score)
+	_on_goal_changed(world.goal_hp, world.goal_max_hp)
+	_on_wave_changed(world.wave)
+	hide_game_over()
+
+func show_game_over(score: int, wave: int) -> void:
+	_game_over_stats.text = "Score %d     Wave %d" % [score, wave]
+	_game_over_panel.visible = true
+
+func hide_game_over() -> void:
+	_game_over_panel.visible = false
+
+func _process(delta: float) -> void:
+	if world == null:
+		return
+	var points: Array = _target_points()
+	if points.is_empty():
+		return
+	_camera.follow_points(points, delta)
+	world.set_view_bounds(_camera.visible_left(), _camera.visible_right())
+
+func _target_points() -> Array:
+	var points: Array = []
+	if world == null:
+		return points
+	for index in follow_indices:
+		if index >= 0 and index < world.players.size():
+			var player = world.players[index]
+			if is_instance_valid(player):
+				points.append(player.position)
+	return points
+
+func _on_score_changed(score: int) -> void:
+	_score_label.text = "Score %d" % score
+
+func _on_goal_changed(hp: int, max_hp: int) -> void:
+	_hp_label.text = "Goal %d / %d" % [hp, max_hp]
+	_hp_bar.scale.x = float(hp) / float(max_hp)
+
+func _on_wave_changed(wave: int) -> void:
+	_wave_label.text = "Wave %d" % wave

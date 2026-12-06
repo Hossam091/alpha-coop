@@ -1,0 +1,124 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/view.gd" id="1_view"]
+[ext_resource type="Script" path="res://scripts/camera.gd" id="2_camera"]
+
+[node name="View" type="Node2D"]
+process_mode = 1
+script = ExtResource("1_view")
+
+[node name="Camera" type="Camera2D" parent="."]
+position = Vector2(260, -150)
+script = ExtResource("2_camera")
+
+[node name="Backdrop" type="CanvasLayer" parent="."]
+layer = -10
+
+[node name="Sun" type="Polygon2D" parent="Backdrop"]
+color = Color(1, 0.92, 0.55, 0.95)
+polygon = PackedVector2Array(960, 70, 1000, 78, 1030, 108, 1038, 148, 1030, 188, 1000, 218, 960, 226, 920, 218, 890, 188, 882, 148, 890, 108, 920, 78)
+
+[node name="HillFar" type="Polygon2D" parent="Backdrop"]
+color = Color(0.36, 0.62, 0.62, 1)
+polygon = PackedVector2Array(-40, 480, 90, 360, 210, 300, 330, 330, 430, 400, 520, 330, 640, 270, 760, 320, 880, 400, 980, 350, 1100, 290, 1200, 380, 1200, 480)
+
+[node name="HillNear" type="Polygon2D" parent="Backdrop"]
+color = Color(0.28, 0.55, 0.45, 1)
+polygon = PackedVector2Array(-40, 480, 120, 420, 260, 400, 400, 440, 540, 410, 700, 430, 860, 400, 1010, 430, 1200, 415, 1200, 480)
+
+[node name="CloudA" type="Polygon2D" parent="Backdrop"]
+color = Color(1, 1, 1, 0.75)
+polygon = PackedVector2Array(620, 140, 670, 116, 730, 120, 780, 142, 830, 148, 850, 170, 820, 186, 640, 186, 610, 168)
+
+[node name="CloudB" type="Polygon2D" parent="Backdrop"]
+color = Color(1, 1, 1, 0.6)
+polygon = PackedVector2Array(60, 196, 100, 178, 150, 182, 190, 200, 230, 204, 246, 222, 220, 234, 76, 234, 52, 218)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="WaveLabel" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 14.0
+offset_right = 340.0
+offset_bottom = 50.0
+theme_override_font_sizes/font_size = 26
+text = "Wave 1"
+
+[node name="ScoreLabel" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 52.0
+offset_right = 340.0
+offset_bottom = 86.0
+theme_override_font_sizes/font_size = 22
+text = "Score 0"
+
+[node name="HpLabel" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 92.0
+offset_right = 340.0
+offset_bottom = 122.0
+theme_override_font_sizes/font_size = 20
+text = "Goal 100 / 100"
+
+[node name="HpBarBack" type="ColorRect" parent="HUD"]
+offset_left = 24.0
+offset_top = 128.0
+offset_right = 324.0
+offset_bottom = 142.0
+color = Color(0.16, 0.17, 0.2, 1)
+
+[node name="HpBar" type="ColorRect" parent="HUD"]
+offset_left = 24.0
+offset_top = 128.0
+offset_right = 324.0
+offset_bottom = 142.0
+color = Color(0.85, 0.66, 0.22, 1)
+
+[node name="ModeLabel" type="Label" parent="HUD"]
+offset_left = 852.0
+offset_top = 16.0
+offset_right = 1128.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(0.6, 0.64, 0.72, 1)
+theme_override_font_sizes/font_size = 20
+text = "Single player"
+horizontal_alignment = 2
+
+[node name="ControlsLabel" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 606.0
+offset_right = 900.0
+offset_bottom = 634.0
+theme_override_colors/font_color = Color(0.55, 0.58, 0.65, 1)
+theme_override_font_sizes/font_size = 18
+text = "P1: A / D + Space      P2: Left / Right + Enter"
+
+[node name="GameOver" type="ColorRect" parent="HUD"]
+visible = false
+offset_right = 1152.0
+offset_bottom = 648.0
+color = Color(0.02, 0.02, 0.03, 0.88)
+
+[node name="Title" type="Label" parent="HUD/GameOver"]
+offset_top = 210.0
+offset_right = 1152.0
+offset_bottom = 300.0
+theme_override_font_sizes/font_size = 58
+text = "GAME OVER"
+horizontal_alignment = 1
+
+[node name="Stats" type="Label" parent="HUD/GameOver"]
+offset_top = 320.0
+offset_right = 1152.0
+offset_bottom = 370.0
+theme_override_font_sizes/font_size = 28
+text = "Score 0     Wave 1"
+horizontal_alignment = 1
+
+[node name="Hint" type="Label" parent="HUD/GameOver"]
+offset_top = 400.0
+offset_right = 1152.0
+offset_bottom = 440.0
+theme_override_font_sizes/font_size = 22
+text = "R to play again     M for mode select"
+horizontal_alignment = 1
