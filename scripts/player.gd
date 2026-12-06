@@ -32,8 +32,8 @@ static var _beam_cache: Dictionary = {}
 ## Frames per second for each animation, and whether it loops.
 const ANIMS: Dictionary = {
 	"idle": [2.0, true],
-	"walk": [8.0, true],
-	"run": [14.0, true],
+	"walk": [5.9, true],
+	"run": [16.0, true],
 	"attack": [1.0, false],
 	"kick": [1.0, false],
 	"special": [1.0, false],
@@ -45,7 +45,7 @@ const ANIMS: Dictionary = {
 
 @export var player_index: int = 1
 @export var speed: float = 230.0
-@export var attack_cooldown: float = 0.33
+@export var attack_cooldown: float = 0.22
 @export var attack_range: float = 110.0
 @export var attack_damage: int = 15
 @export var max_health: int = 100
@@ -69,12 +69,8 @@ const FINISHER_RADIUS: float = 200.0
 const FINISHER_DAMAGE_SCALE: float = 2.5
 const FINISHER_TRAVEL: float = 90.0
 const FINISHER_RECOVERY: float = 0.45
-## The beam punch chain: three punches that land, the third one fires a beam out
-## of the fist. Its own chain, so it neither feeds nor consumes the acrobatic one.
-const BEAM_CHAIN_LENGTH: int = 3
-const BEAM_CHAIN_TIMEOUT: float = 2.5
 const BEAM_DAMAGE: int = 18
-const BEAM_COOLDOWN: float = 1.1
+const BEAM_COOLDOWN: float = 0.7
 ## The four beam punch frames run 0.5 s; the beam leaves the fist on the frame that
 ## draws it streaming out, so the shot and its sound land on that beat.
 const BEAM_ANIM_TIME: float = 0.5
@@ -89,8 +85,6 @@ var _chain_timeout: float = 0.0
 var _punch_sound_step: int = 0
 var _finisher_time: float = 0.0
 var _finisher_done: bool = false
-var beam_chain: int = 0
-var _beam_chain_timeout: float = 0.0
 var _beam_cooldown: float = 0.0
 var _beam_anim: float = 0.0
 var _beam_fire_in: float = 0.0
@@ -238,10 +232,6 @@ func _physics_process(delta: float) -> void:
 		_beam_fire_in = maxf(0.0, _beam_fire_in - delta)
 		if _beam_fire_in <= 0.0:
 			_fire_beam()
-	if _beam_chain_timeout > 0.0:
-		_beam_chain_timeout = maxf(0.0, _beam_chain_timeout - delta)
-		if _beam_chain_timeout <= 0.0:
-			beam_chain = 0
 	if _chain_timeout > 0.0:
 		_chain_timeout = maxf(0.0, _chain_timeout - delta)
 		if _chain_timeout <= 0.0:
@@ -388,7 +378,7 @@ func _damage_multiplier() -> float:
 
 func _attack() -> void:
 	_cooldown = attack_cooldown
-	_swing_time = 0.2
+	_swing_time = 0.12
 	if powered > 0.0:
 		# Powered strike: a punch, then a kick, then a punch again.
 		_swing_anim = "kick" if _next_kick else "attack"
@@ -398,42 +388,31 @@ func _attack() -> void:
 	_slash.visible = true
 	_slash.scale.x = float(_facing)
 	Sfx.play_sound("swing", randf_range(0.94, 1.08), -10.0)
+	# The chain counts the punch thrown, not the punch that lands: a combo you can
+	# only build by connecting is a combo you cannot practise or feel out.
+	_register_chain(true)
 	if _hit_creatures(attack_range, int(round(float(attack_damage) * _damage_multiplier())), false, true):
-		_register_chain(true)
 		_punch_sound_step = (_punch_sound_step + 1) % 3
 		Sfx.play_sound("punch%d" % (_punch_sound_step + 1), randf_range(0.97, 1.03), -2.0)
 
 func _kick() -> void:
 	_cooldown = attack_cooldown * 1.1
-	_swing_time = 0.22
+	_swing_time = 0.14
 	_swing_anim = "kick"
 	_slash.visible = false
 	Sfx.play_sound("swing", randf_range(0.86, 0.98), -7.0)
-	if _hit_creatures(attack_range + 12.0, int(round(float(attack_damage) * _damage_multiplier()))):
-		_register_chain(false)
+	_register_chain(false)
+	_hit_creatures(attack_range + 12.0, int(round(float(attack_damage) * _damage_multiplier())))
 
-## A punch that belongs to its own three-hit chain. The third one that lands
-## fires a beam out of the fist, so the hit and the shot come out of one move.
+## The beam punch: one press throws the punch and fires the beam out of the fist.
+## No chain to build first - the move has to answer the key the moment it is hit.
 func _beam_punch() -> void:
-	_cooldown = attack_cooldown * 1.05
-	_swing_time = 0.22
-	_swing_anim = "attack"
-	_slash.visible = true
-	_slash.scale.x = float(_facing)
-	Sfx.play_sound("swing", randf_range(0.94, 1.08), -10.0)
-	if _hit_creatures(attack_range, int(round(float(attack_damage) * _damage_multiplier())), false, true):
-		_punch_sound_step = (_punch_sound_step + 1) % 3
-		Sfx.play_sound("punch%d" % (_punch_sound_step + 1), randf_range(0.97, 1.03), -2.0)
-		beam_chain = mini(BEAM_CHAIN_LENGTH, beam_chain + 1)
-		_beam_chain_timeout = BEAM_CHAIN_TIMEOUT
-		if beam_chain >= BEAM_CHAIN_LENGTH:
-			_start_beam_shot()
+	_cooldown = attack_cooldown * 1.2
+	_slash.visible = false
+	_start_beam_shot()
 
-## The third punch that lands becomes the beam punch: the four frames play, and the
-## beam leaves the fist on the extension frame.
+## His four frames play, and the beam leaves the fist on the extension frame.
 func _start_beam_shot() -> void:
-	beam_chain = 0
-	_beam_chain_timeout = 0.0
 	_beam_cooldown = BEAM_COOLDOWN
 	_swing_time = 0.0
 	_beam_anim = BEAM_ANIM_TIME
@@ -443,6 +422,11 @@ func _start_beam_shot() -> void:
 	queue_redraw()
 
 func _fire_beam() -> void:
+	# The punch itself lands on the frame that draws the beam, so the hit and the
+	# shot come out of one beat rather than the hit arriving before the wind-up.
+	if _hit_creatures(attack_range, int(round(float(attack_damage) * _damage_multiplier())), false, true):
+		_punch_sound_step = (_punch_sound_step + 1) % 3
+		Sfx.play_sound("punch%d" % (_punch_sound_step + 1), randf_range(0.97, 1.03), -2.0)
 	var shot: Node2D = BEAM_SHOT.new()
 	shot.direction = float(_facing)
 	shot.damage = int(round(float(BEAM_DAMAGE) * _damage_multiplier()))
