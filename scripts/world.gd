@@ -41,6 +41,7 @@ var _view_right: float = 900.0
 var _view_set: bool = false
 
 @onready var _ground: Node2D = $Ground
+@onready var _props: Node2D = $Props
 @onready var _creatures: Node2D = $Creatures
 @onready var _player_root: Node2D = $Players
 
@@ -136,6 +137,8 @@ func _keep_ground() -> void:
 				left = minf(left, player.position.x - 900.0)
 				right = maxf(right, player.position.x + 900.0)
 	_ground.set_range(left, right)
+	if _props != null:
+		_props.set_range(left, right)
 
 func _start_wave() -> void:
 	_pending_spawns = 3 + wave * 2
