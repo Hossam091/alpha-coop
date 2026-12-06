@@ -14,6 +14,9 @@ signal player_health_changed(player_index: int, hp: int, max_hp: int)
 signal wave_changed(wave: int)
 signal game_over(score: int, wave: int)
 
+const PICKUP_SCRIPT = preload("res://scripts/pickup.gd")
+## Share of kills that drop a health pickup.
+const PICKUP_CHANCE: float = 0.3
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const CREATURE_SCENE: PackedScene = preload("res://scenes/creature.tscn")
 
@@ -64,6 +67,8 @@ func stop() -> void:
 	running = false
 	for creature in _creatures.get_children():
 		creature.queue_free()
+	for extra in get_tree().get_nodes_in_group("pickups") + get_tree().get_nodes_in_group("projectiles"):
+		extra.queue_free()
 	for player in players:
 		if is_instance_valid(player):
 			player.queue_free()
@@ -132,8 +137,8 @@ func _keep_ground() -> void:
 		_props.set_range(left, right)
 
 func _start_wave() -> void:
-	_pending_spawns = 3 + wave * 2
-	_spawn_interval = maxf(0.35, 0.95 - float(wave) * 0.06)
+	_pending_spawns = 6 + wave * 3
+	_spawn_interval = maxf(0.25, 0.7 - float(wave) * 0.05)
 	_spawn_timer = 0.4
 
 func _spawn_creature() -> void:
@@ -151,18 +156,16 @@ func _spawn_creature() -> void:
 func _pick_kind() -> int:
 	if wave <= 1:
 		return 0
-	var roll: float = randf()
-	if wave == 2:
-		return 1 if roll < 0.35 else 0
-	if roll < 0.45:
-		return 0
-	if roll < 0.75:
-		return 1
-	return 2
+	return 1 if randf() < 0.35 else 0
 
 func _on_creature_died(creature) -> void:
 	score += int(creature.score_value)
 	score_changed.emit(score)
+	if randf() < PICKUP_CHANCE:
+		var pickup := Node2D.new()
+		pickup.set_script(PICKUP_SCRIPT)
+		pickup.position = Vector2(creature.position.x, 0.0)
+		add_child(pickup)
 
 func _on_player_health_changed(player_index: int, hp: int, max_hp: int) -> void:
 	player_health_changed.emit(player_index, hp, max_hp)
