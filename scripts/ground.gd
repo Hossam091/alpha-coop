@@ -1,11 +1,13 @@
 extends Node2D
 ## Endless side-view ground, drawn as flat pixel art.
 ##
-## Top to bottom: a bright grass edge, a light grass band with blades, a deeper
-## grass band with little light dashes, then a terracotta brick base with mortar
-## lines and the odd inset square. Every strip is built the same way on a 256 px
-## segment whose pattern divides exactly, so neighbouring segments line up and
-## the endless scroll shows no seam.
+## Top to bottom: a bright edge band, a light band with blades, a deeper band with
+## little dashes, then a brick base with mortar lines and the odd inset square.
+## Every strip is built the same way on a 256 px segment whose pattern divides
+## exactly, so neighbouring segments line up and the endless scroll shows no seam.
+##
+## Colours come from scripts/environments.gd. The top band also changes shape:
+## a hot rim in the lava, a snow cap in the snow.
 
 const SEGMENT_WIDTH: float = 256.0
 const GROUND_HEIGHT: float = 340.0
@@ -23,17 +25,38 @@ const FACE_H: float = 20.0
 const PITCH: float = 64.0
 const FACE_W: float = 58.0
 
-const GRASS_EDGE: Color = Color(0.843, 0.859, 0.620)
-const GRASS_LIGHT: Color = Color(0.796, 0.843, 0.663)
-const GRASS_BODY: Color = Color(0.682, 0.784, 0.596)
-const BLADE: Color = Color(0.612, 0.714, 0.573)
-const SPECK: Color = Color(0.855, 0.878, 0.659)
-const BRICK: Color = Color(0.784, 0.557, 0.439)
-const BRICK_HI: Color = Color(0.886, 0.663, 0.545)
-const BRICK_DARK: Color = Color(0.643, 0.424, 0.357)
-const MORTAR: Color = Color(0.584, 0.388, 0.345)
+const TOP_PLAIN: int = 0
+const TOP_HOT: int = 1
+const TOP_SNOW: int = 2
 
+const Environments = preload("res://scripts/environments.gd")
+
+var environment: int = 0
+var _pal: Dictionary = Environments.palette(0)
+var _top: int = TOP_PLAIN
 var _segments: Dictionary = {}
+
+func set_environment(id: int) -> void:
+	if id == environment and not _segments.is_empty():
+		return
+	environment = id
+	_pal = Environments.palette(id)
+	match id:
+		Environments.LAVA:
+			_top = TOP_HOT
+		Environments.SNOW:
+			_top = TOP_SNOW
+		_:
+			_top = TOP_PLAIN
+	for node in _segments.values():
+		if is_instance_valid(node):
+			remove_child(node)
+			node.queue_free()
+	_segments.clear()
+
+## 0 = invisible, 1 = solid, so the world can crossfade one ground into the next.
+func set_alpha(alpha: float) -> void:
+	modulate.a = clampf(alpha, 0.0, 1.0)
 
 func set_range(left: float, right: float) -> void:
 	if right <= left:
@@ -79,35 +102,44 @@ func _make_segment(index: int) -> Node2D:
 	segment.name = "Segment%d" % index
 	segment.position = Vector2(float(index) * SEGMENT_WIDTH, 0.0)
 
-	# grass: bright edge, light band, deeper band
-	_rect(segment, 0.0, 0.0, SEGMENT_WIDTH, EDGE_H, GRASS_EDGE)
-	_rect(segment, 0.0, GRASS_LIGHT_Y, SEGMENT_WIDTH, GRASS_LIGHT_H, GRASS_LIGHT)
-	_rect(segment, 0.0, GRASS_BODY_Y, SEGMENT_WIDTH, GRASS_BODY_H, GRASS_BODY)
-
 	var rng := RandomNumberGenerator.new()
 	rng.seed = index * 7919 + 13
+
+	# the top band: bright edge, light band, deeper band
+	_rect(segment, 0.0, 0.0, SEGMENT_WIDTH, EDGE_H, _pal["grass_edge"])
+	if _top == TOP_SNOW:
+		var lip_x: float = 0.0
+		while lip_x < SEGMENT_WIDTH:
+			var w: float = 4.0 * float(rng.randi_range(2, 4))
+			var h: float = 4.0 * float(rng.randi_range(1, 2))
+			_rect(segment, lip_x, -h, w, h, _pal["grass_edge"])
+			lip_x += w
+	elif _top == TOP_HOT:
+		_rect(segment, 0.0, 0.0, SEGMENT_WIDTH, PS, _pal["speck"])
+	_rect(segment, 0.0, GRASS_LIGHT_Y, SEGMENT_WIDTH, GRASS_LIGHT_H, _pal["grass_light"])
+	_rect(segment, 0.0, GRASS_BODY_Y, SEGMENT_WIDTH, GRASS_BODY_H, _pal["grass_body"])
 
 	# little blades standing in the light band
 	for i in 9:
 		var bx: float = round(rng.randf_range(4.0, SEGMENT_WIDTH - 8.0) / PS) * PS
 		var bh: float = 4.0 * float(rng.randi_range(1, 3))
-		_rect(segment, bx, GRASS_LIGHT_Y + 12.0 - bh, PS, bh, BLADE)
+		_rect(segment, bx, GRASS_LIGHT_Y + 12.0 - bh, PS, bh, _pal["blade"])
 
-	# tufts poking up above the grass edge into the field
+	# tufts poking up above the edge into the field
 	for i in 4:
 		var tx0: float = round(rng.randf_range(6.0, SEGMENT_WIDTH - 10.0) / PS) * PS
 		var th0: float = 4.0 * float(rng.randi_range(1, 2))
-		_rect(segment, tx0, -th0, PS, th0, BLADE)
+		_rect(segment, tx0, -th0, PS, th0, _pal["blade"])
 
 	# light dashes in the deeper band
 	for i in 7:
 		var sx: float = round(rng.randf_range(4.0, SEGMENT_WIDTH - 8.0) / PS) * PS
 		var sy: float = round(rng.randf_range(GRASS_BODY_Y + 6.0, GRASS_BODY_Y + GRASS_BODY_H - 8.0) / PS) * PS
-		_rect(segment, sx, sy, PS * 2.0, PS, SPECK)
+		_rect(segment, sx, sy, PS * 2.0, PS, _pal["speck"])
 
 	# brick base: mortar field, then brick faces
 	var brick_h: float = GROUND_HEIGHT - BRICK_Y
-	_rect(segment, 0.0, BRICK_Y, SEGMENT_WIDTH, brick_h, MORTAR)
+	_rect(segment, 0.0, BRICK_Y, SEGMENT_WIDTH, brick_h, _pal["mortar"])
 
 	var rows: int = int(ceil(brick_h / ROW_H))
 	for r in range(rows):
@@ -116,26 +148,25 @@ func _make_segment(index: int) -> Node2D:
 		if row_face <= 0.0:
 			continue
 		if r == 0:
-			# short blocks along the grass edge
 			for c in range(8):
 				var tx: float = float(c) * 32.0
-				_rect(segment, tx, y, 20.0, row_face, BRICK)
-				_rect(segment, tx, y, 20.0, PS, BRICK_HI)
+				_rect(segment, tx, y, 20.0, row_face, _pal["brick"])
+				_rect(segment, tx, y, 20.0, PS, _pal["brick_hi"])
 			continue
 		var offset: float = 0.0 if r % 2 == 0 else PITCH * 0.5
 		for c in range(-1, 5):
 			var bx2: float = offset + float(c) * PITCH
 			if bx2 >= SEGMENT_WIDTH:
 				continue
-			_rect(segment, bx2, y, FACE_W, row_face, BRICK)
-			_rect(segment, bx2, y, FACE_W, PS, BRICK_HI)
+			_rect(segment, bx2, y, FACE_W, row_face, _pal["brick"])
+			_rect(segment, bx2, y, FACE_W, PS, _pal["brick_hi"])
 			if (r * 3 + c * 7) % 5 == 0 and row_face >= FACE_H:
 				var mx: float = bx2 + (FACE_W - 16.0) * 0.5
 				var my: float = y + (FACE_H - 12.0) * 0.5
-				_rect(segment, mx, my, 16.0, PS, BRICK_DARK)
-				_rect(segment, mx, my + 8.0, 16.0, PS, BRICK_DARK)
-				_rect(segment, mx, my, PS, 12.0, BRICK_DARK)
-				_rect(segment, mx + 12.0, my, PS, 12.0, BRICK_DARK)
+				_rect(segment, mx, my, 16.0, PS, _pal["brick_dark"])
+				_rect(segment, mx, my + 8.0, 16.0, PS, _pal["brick_dark"])
+				_rect(segment, mx, my, PS, 12.0, _pal["brick_dark"])
+				_rect(segment, mx + 12.0, my, PS, 12.0, _pal["brick_dark"])
 
 	add_child(segment)
 	return segment

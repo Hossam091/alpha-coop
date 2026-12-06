@@ -1,4 +1,6 @@
 extends Node2D
+
+const Sfx = preload("res://scripts/audio.gd")
 ## A small heart dropped by some defeated monsters. Walk over it to heal.
 
 const HEAL_AMOUNT: int = 25
@@ -19,6 +21,7 @@ func _physics_process(delta: float) -> void:
 	for p in get_tree().get_nodes_in_group("players"):
 		if is_instance_valid(p) and not p.down and p.health < p.max_health and absf(p.position.x - position.x) < 34.0:
 			p.heal(HEAL_AMOUNT)
+			Sfx.play_sound("pickup", 1.0, -4.0)
 			queue_free()
 			return
 

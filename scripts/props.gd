@@ -6,19 +6,27 @@ extends Node2D
 const CELL: float = 132.0
 const PS: float = 4.0
 
-const TRUNK: Color = Color(0.725, 0.478, 0.353)
-const TRUNK_DARK: Color = Color(0.627, 0.396, 0.298)
-const LEAF_SAGE: Color = Color(0.690, 0.769, 0.671)
-const LEAF_KHAKI: Color = Color(0.804, 0.773, 0.620)
-const LEAF_PEACH: Color = Color(0.910, 0.784, 0.667)
-const LEAF_LIGHT: Color = Color(0.816, 0.863, 0.588)
-const BUSH: Color = Color(0.722, 0.792, 0.647)
-const BUSH_HI: Color = Color(0.827, 0.867, 0.647)
-const CRATE: Color = Color(0.784, 0.557, 0.439)
-const CRATE_HI: Color = Color(0.886, 0.663, 0.545)
-const CRATE_DARK: Color = Color(0.584, 0.388, 0.345)
+const Environments = preload("res://scripts/environments.gd")
 
+var environment: int = 0
+var _pal: Dictionary = Environments.palette(0)
 var _cells: Dictionary = {}
+
+## Swaps the prop colours with the environment; placement stays per cell.
+func set_environment(id: int) -> void:
+	if id == environment and not _cells.is_empty():
+		return
+	environment = id
+	_pal = Environments.palette(id)
+	for node in _cells.values():
+		if is_instance_valid(node):
+			remove_child(node)
+			node.queue_free()
+	_cells.clear()
+
+## 0 = invisible, 1 = solid, so the world can crossfade one ground into the next.
+func set_alpha(alpha: float) -> void:
+	modulate.a = clampf(alpha, 0.0, 1.0)
 
 func set_range(left: float, right: float) -> void:
 	if right <= left:
@@ -94,14 +102,14 @@ func _blob(parent: Node2D, cx: float, cy: float, rx: float, ry: float, color: Co
 func _tree(node: Node2D, s: float, variant: int) -> void:
 	var trunk_w: float = round(10.0 * s / PS) * PS
 	var trunk_h: float = round(38.0 * s / PS) * PS
-	_rect(node, -trunk_w * 0.5, -trunk_h, trunk_w, trunk_h, TRUNK)
-	_rect(node, -trunk_w * 0.5, -PS * 2.0, trunk_w, PS * 2.0, TRUNK_DARK)
-	_rect(node, -trunk_w * 0.5 + trunk_w * 0.5 - PS * 0.5, -trunk_h, PS, trunk_h * 0.6, TRUNK_DARK)
-	var palette: Array = [LEAF_SAGE, LEAF_KHAKI, LEAF_PEACH, LEAF_LIGHT]
+	_rect(node, -trunk_w * 0.5, -trunk_h, trunk_w, trunk_h, _pal["trunk"])
+	_rect(node, -trunk_w * 0.5, -PS * 2.0, trunk_w, PS * 2.0, _pal["trunk_dark"])
+	_rect(node, -trunk_w * 0.5 + trunk_w * 0.5 - PS * 0.5, -trunk_h, PS, trunk_h * 0.6, _pal["trunk_dark"])
+	var palette: Array = [_pal["leaves"][0], _pal["leaves"][1], _pal["leaves"][2], _pal["leaves"][3]]
 	if variant == 1:
-		palette = [LEAF_SAGE, LEAF_KHAKI, LEAF_LIGHT, LEAF_LIGHT]
+		palette = [_pal["leaves"][0], _pal["leaves"][1], _pal["leaves"][3], _pal["leaves"][3]]
 	elif variant == 2:
-		palette = [LEAF_KHAKI, LEAF_SAGE, LEAF_PEACH, LEAF_KHAKI]
+		palette = [_pal["leaves"][1], _pal["leaves"][0], _pal["leaves"][2], _pal["leaves"][1]]
 	var base_y: float = -trunk_h
 	for i in 4:
 		var rx: float = round((34.0 - float(i) * 5.0) * s / PS) * PS
@@ -112,19 +120,19 @@ func _tree(node: Node2D, s: float, variant: int) -> void:
 func _bush(node: Node2D, s: float) -> void:
 	var w: float = round(30.0 * s / PS) * PS
 	var h: float = round(16.0 * s / PS) * PS
-	_blob(node, 0.0, -h * 0.55, w, h, BUSH)
-	_blob(node, -w * 0.55, -h * 0.35, w * 0.55, h * 0.62, BUSH)
-	_blob(node, w * 0.5, -h * 0.4, w * 0.5, h * 0.58, BUSH)
+	_blob(node, 0.0, -h * 0.55, w, h, _pal["bush"])
+	_blob(node, -w * 0.55, -h * 0.35, w * 0.55, h * 0.62, _pal["bush"])
+	_blob(node, w * 0.5, -h * 0.4, w * 0.5, h * 0.58, _pal["bush"])
 	for i in 5:
 		var sx: float = round((-w + float(i) * w * 0.45) / PS) * PS
-		_rect(node, sx, -h * 0.75, PS, PS, BUSH_HI)
+		_rect(node, sx, -h * 0.75, PS, PS, _pal["bush_hi"])
 
 func _crate(node: Node2D, s: float) -> void:
 	var side: float = round(40.0 * s / PS) * PS
-	_rect(node, -side * 0.5, -side, side, side, CRATE)
-	_rect(node, -side * 0.5, -side, side, PS, CRATE_HI)
-	_rect(node, -side * 0.5, -side, PS, side, CRATE_DARK)
-	_rect(node, side * 0.5 - PS, -side, PS, side, CRATE_DARK)
-	_rect(node, -side * 0.5, -PS, side, PS, CRATE_DARK)
-	_rect(node, -side * 0.25, -side * 0.75, side * 0.5, PS, CRATE_DARK)
-	_rect(node, -side * 0.25, -side * 0.4, side * 0.5, PS, CRATE_DARK)
+	_rect(node, -side * 0.5, -side, side, side, _pal["brick"])
+	_rect(node, -side * 0.5, -side, side, PS, _pal["brick_hi"])
+	_rect(node, -side * 0.5, -side, PS, side, _pal["brick_dark"])
+	_rect(node, side * 0.5 - PS, -side, PS, side, _pal["brick_dark"])
+	_rect(node, -side * 0.5, -PS, side, PS, _pal["brick_dark"])
+	_rect(node, -side * 0.25, -side * 0.75, side * 0.5, PS, _pal["brick_dark"])
+	_rect(node, -side * 0.25, -side * 0.4, side * 0.5, PS, _pal["brick_dark"])

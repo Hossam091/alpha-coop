@@ -1,4 +1,6 @@
 extends Node2D
+
+const Sfx = preload("res://scripts/audio.gd")
 ## An arrow shot by a skeleton archer. Flies straight and hurts the first living
 ## player it reaches.
 
@@ -18,6 +20,7 @@ func _physics_process(delta: float) -> void:
 	for p in get_tree().get_nodes_in_group("players"):
 		if is_instance_valid(p) and not p.down and absf(p.position.x - position.x) < 16.0:
 			p.take_damage(damage)
+			Sfx.play_sound("arrow_hit", randf_range(0.95, 1.05), -6.0)
 			queue_free()
 			return
 	if _travelled > 900.0:

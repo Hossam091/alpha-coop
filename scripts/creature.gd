@@ -1,7 +1,10 @@
 extends Node2D
+
 ## A monster. It walks toward the nearest living player and attacks. Behaviour
 ## depends on the kind: melee monsters bite up close, archers stop at a distance
 ## and shoot arrows. Art comes from scripts/monster_art.gd.
+
+const Sfx = preload("res://scripts/audio.gd")
 
 signal died(creature)
 
@@ -10,8 +13,8 @@ const ARROW_SCRIPT = preload("res://scripts/arrow.gd")
 
 ## kind index -> data. "behavior" is "melee" or "ranged".
 const KIND_DATA: Array = [
-	{"name": "slime", "art": "slime", "behavior": "melee", "health": 30, "speed": 64.0, "damage": 8, "score": 10, "reach": 40.0},
-	{"name": "skeleton", "art": "skeleton", "behavior": "ranged", "health": 24, "speed": 56.0, "damage": 7, "score": 20, "reach": 52.0, "range": 340.0},
+	{"name": "slime", "art": "slime", "behavior": "melee", "health": 18, "speed": 64.0, "damage": 4, "score": 10, "reach": 40.0},
+	{"name": "skeleton", "art": "skeleton", "behavior": "ranged", "health": 14, "speed": 56.0, "damage": 4, "score": 20, "reach": 52.0, "range": 340.0},
 ]
 
 const ANIM_SPEEDS: Dictionary = {
@@ -27,6 +30,9 @@ const ANIM_SPEEDS: Dictionary = {
 const ATTACK_INTERVAL: float = 0.9
 const SHOOT_INTERVAL: float = 2.2
 
+## The world's player list, handed over at spawn so a crowd of monsters does not
+## each ask the scene tree for it every frame.
+var players: Array = []
 var kind: int = 0
 var max_health: int = 30
 var health: int = 30
@@ -77,7 +83,8 @@ func _apply_art() -> void:
 func _nearest_player() -> Node2D:
 	var best: Node2D = null
 	var best_d: float = INF
-	for p in get_tree().get_nodes_in_group("players"):
+	var candidates: Array = players if not players.is_empty() else get_tree().get_nodes_in_group("players")
+	for p in candidates:
 		if not is_instance_valid(p) or p.down:
 			continue
 		var d: float = absf(p.position.x - position.x)
@@ -170,7 +177,9 @@ func _fade_out(delta: float) -> void:
 	if _fade >= 1.0:
 		queue_free()
 
-func take_damage(amount: int) -> void:
+## `silent` is for a hit the attacker already voices itself (the player's own
+## punch and finisher sounds), so two impacts do not land on the same frame.
+func take_damage(amount: int, silent: bool = false) -> void:
 	if _finished:
 		return
 	health -= amount
@@ -180,4 +189,9 @@ func take_damage(amount: int) -> void:
 		_finished = true
 		remove_from_group("creatures")
 		_play("dead")
+		if not silent:
+			Sfx.play_sound("scream", randf_range(0.82, 1.12), -8.0)
 		died.emit(self)
+	else:
+		if not silent:
+			Sfx.play_sound("hit", randf_range(0.88, 1.1), -6.0)

@@ -13,10 +13,18 @@ signal score_changed(score: int)
 signal player_health_changed(player_index: int, hp: int, max_hp: int)
 signal wave_changed(wave: int)
 signal game_over(score: int, wave: int)
+const Sfx = preload("res://scripts/audio.gd")
+
+signal environment_changed(environment: int)
+## 0 = old place, 1 = new place. Views ramp their second backdrop with this.
+signal blend_changed(alpha: float)
 
 const PICKUP_SCRIPT = preload("res://scripts/pickup.gd")
+const PlaceArt = preload("res://scripts/place_art.gd")
 ## Share of kills that drop a health pickup.
 const PICKUP_CHANCE: float = 0.3
+const GROUND_SCRIPT = preload("res://scripts/ground.gd")
+const PROPS_SCRIPT = preload("res://scripts/props.gd")
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const CREATURE_SCENE: PackedScene = preload("res://scenes/creature.tscn")
 
@@ -25,8 +33,24 @@ const SPAWN_AHEAD: float = 700.0
 const SPAWN_MIN_X: float = 520.0
 const PLAYER_START_X: float = 260.0
 
+## Wave transition: the next place is drawn over the current one and its alpha is
+## ramped up, so the scene dissolves from one to the other and never goes dark.
+const BLEND_TIME: float = 0.6
+
+## Enemies in the first wave, and how many more each wave after it.
+const WAVE_BASE_ENEMIES: int = 100
+const WAVE_ENEMY_STEP: int = 40
+
 var mode: int = 1
 var running: bool = false
+var environment: int = 0
+## 0 = fully the old place, 1 = fully the new one, during a wave change.
+var blend: float = 0.0
+var _blending: bool = false
+var _next_env: int = 0
+var _ground_next: Node2D = null
+var _props_next: Node2D = null
+var _env_bag: Array = []
 var score: int = 0
 var wave: int = 1
 var players: Array[Node2D] = []
@@ -48,6 +72,7 @@ func start(mode_choice: int) -> void:
 	stop()
 	mode = clampi(mode_choice, 1, 2)
 	running = true
+	Sfx.set_voice_active(true)
 	score = 0
 	wave = 1
 	for i in mode:
@@ -65,6 +90,7 @@ func start(mode_choice: int) -> void:
 
 func stop() -> void:
 	running = false
+	Sfx.set_voice_active(false)
 	for creature in _creatures.get_children():
 		creature.queue_free()
 	for extra in get_tree().get_nodes_in_group("pickups") + get_tree().get_nodes_in_group("projectiles"):
@@ -108,19 +134,106 @@ func _process(delta: float) -> void:
 	if not running:
 		return
 	_keep_ground()
+	_update_blend(delta)
 	if _pending_spawns > 0:
 		_spawn_timer -= delta
 		if _spawn_timer <= 0.0:
 			_spawn_timer = _spawn_interval
 			_spawn_creature()
 		return
-	if _creatures.get_child_count() == 0:
-		_wave_break -= delta
-		if _wave_break <= 0.0:
-			_wave_break = 1.6
-			wave += 1
-			wave_changed.emit(wave)
-			_start_wave()
+	if not _blending and _creatures.get_child_count() == 0:
+		_begin_blend()
+
+## Starts the dissolve: the next place is built on top at alpha 0.
+func _begin_blend() -> void:
+	_next_env = _next_environment()
+	_blending = true
+	blend = 0.0
+	if not _ground.visible:
+		# the painted places carry their own ground and props
+		Sfx.set_mood(_next_env)
+		environment_changed.emit(_next_env)
+		blend_changed.emit(0.0)
+		return
+	_ground_next = _make_layer(GROUND_SCRIPT)
+	_ground_next.name = "GroundNext"
+	_ground_next.set_environment(_next_env)
+	_ground_next.set_alpha(0.0)
+	add_child(_ground_next)
+	_props_next = _make_layer(PROPS_SCRIPT)
+	_props_next.name = "PropsNext"
+	_props_next.set_environment(_next_env)
+	_props_next.set_alpha(0.0)
+	add_child(_props_next)
+	_keep_ground()
+	environment_changed.emit(_next_env)
+	blend_changed.emit(0.0)
+
+func _make_layer(script: Script) -> Node2D:
+	var node := Node2D.new()
+	node.set_script(script)
+	return node
+
+func _update_blend(delta: float) -> void:
+	if not _blending:
+		return
+	blend = clampf(blend + delta / BLEND_TIME, 0.0, 1.0)
+	if _ground_next != null:
+		_ground_next.set_alpha(blend)
+	if _props_next != null:
+		_props_next.set_alpha(blend)
+	blend_changed.emit(blend)
+	if blend >= 1.0:
+		_finish_blend()
+
+func _finish_blend() -> void:
+	environment = _next_env
+	if _ground.visible:
+		_ground.set_environment(environment)
+		_ground.set_alpha(1.0)
+		if _props != null:
+			_props.set_environment(environment)
+			_props.set_alpha(1.0)
+	if _ground_next != null:
+		_ground_next.queue_free()
+		_ground_next = null
+	if _props_next != null:
+		_props_next.queue_free()
+		_props_next = null
+	_blending = false
+	blend = 0.0
+	wave += 1
+	wave_changed.emit(wave)
+	_start_wave()
+
+## Never the same place twice in a row, and never a fixed 1-2-3-4 loop: the bag
+## is shuffled every time it runs out.
+func _next_environment() -> int:
+	if _env_bag.is_empty():
+		_env_bag = PlaceArt.ALL.duplicate()
+		for i in range(_env_bag.size() - 1, 0, -1):
+			var j: int = randi() % (i + 1)
+			var tmp = _env_bag[i]
+			_env_bag[i] = _env_bag[j]
+			_env_bag[j] = tmp
+		if _env_bag[0] == environment:
+			var swap_with: int = 1 + (randi() % (_env_bag.size() - 1))
+			var tmp2 = _env_bag[0]
+			_env_bag[0] = _env_bag[swap_with]
+			_env_bag[swap_with] = tmp2
+	return _env_bag.pop_front()
+
+## Puts a place on screen straight away, no dissolve. Used at start and by tests.
+func _apply_environment(id: int) -> void:
+	environment = id
+	if _ground.visible:
+		_ground.set_environment(id)
+		if _props != null:
+			_props.set_environment(id)
+	Sfx.set_mood(id)
+	environment_changed.emit(id)
+	# 1.0 hands the new place straight to the base layer: no dissolve to sit through.
+	blend_changed.emit(1.0)
 
 func _keep_ground() -> void:
 	var left: float = _view_left
@@ -132,13 +245,19 @@ func _keep_ground() -> void:
 			if is_instance_valid(player):
 				left = minf(left, player.position.x - 900.0)
 				right = maxf(right, player.position.x + 900.0)
-	_ground.set_range(left, right)
-	if _props != null:
+	if _ground.visible:
+		_ground.set_range(left, right)
+	if _props != null and _props.visible:
 		_props.set_range(left, right)
+	if _ground_next != null:
+		_ground_next.set_range(left, right)
+	if _props_next != null:
+		_props_next.set_range(left, right)
 
 func _start_wave() -> void:
-	_pending_spawns = 6 + wave * 3
-	_spawn_interval = maxf(0.25, 0.7 - float(wave) * 0.05)
+	Sfx.play_sound("wave", 1.0, -6.0)
+	_pending_spawns = WAVE_BASE_ENEMIES + WAVE_ENEMY_STEP * (wave - 1)
+	_spawn_interval = maxf(0.05, 0.11 - 0.004 * float(wave))
 	_spawn_timer = 0.4
 
 func _spawn_creature() -> void:
@@ -149,7 +268,8 @@ func _spawn_creature() -> void:
 			rightmost = maxf(rightmost, player.position.x)
 	var creature = CREATURE_SCENE.instantiate()
 	creature.position = Vector2(maxf(rightmost + SPAWN_AHEAD, SPAWN_MIN_X), 0.0)
-	creature.setup(_pick_kind(), 1.0 + 0.12 * float(wave - 1), minf(1.0 + 0.04 * float(wave - 1), 1.6))
+	creature.setup(_pick_kind(), 1.0 + 0.05 * float(wave - 1), minf(1.0 + 0.03 * float(wave - 1), 1.35))
+	creature.players = players
 	creature.died.connect(_on_creature_died)
 	_creatures.add_child(creature)
 
@@ -176,4 +296,5 @@ func _on_player_downed(_player_index: int) -> void:
 			return
 	if running:
 		running = false
+		Sfx.set_voice_active(false)
 		game_over.emit(score, wave)
