@@ -30,7 +30,7 @@ func bind(world_node: Node, indices: Array) -> void:
 		follow_indices.append(int(index))
 	if not _bound:
 		world.score_changed.connect(_on_score_changed)
-		world.goal_changed.connect(_on_goal_changed)
+		world.player_health_changed.connect(_on_player_health_changed)
 		world.wave_changed.connect(_on_wave_changed)
 		_bound = true
 	_camera.snap_to(_target_points())
@@ -38,7 +38,7 @@ func bind(world_node: Node, indices: Array) -> void:
 		_backdrop.update_view(_camera.position.x, _camera.zoom.x)
 	_mode_label.text = "Single player" if follow_indices.size() == 1 else "Local co-op (test)"
 	_on_score_changed(world.score)
-	_on_goal_changed(world.goal_hp, world.goal_max_hp)
+	_refresh_health()
 	_on_wave_changed(world.wave)
 	hide_game_over()
 
@@ -74,9 +74,26 @@ func _target_points() -> Array:
 func _on_score_changed(score: int) -> void:
 	_score_label.text = "Score %d" % score
 
-func _on_goal_changed(hp: int, max_hp: int) -> void:
-	_hp_label.text = "Goal %d / %d" % [hp, max_hp]
-	_hp_bar.scale.x = float(hp) / float(max_hp)
+func _on_player_health_changed(_player_index: int, _hp: int, _max_hp: int) -> void:
+	_refresh_health()
+
+## Shows health for the players this view follows: one number each, one bar for
+## their combined health.
+func _refresh_health() -> void:
+	var total: int = 0
+	var total_max: int = 0
+	var parts: Array = []
+	for index in follow_indices:
+		if index >= 0 and index < world.players.size():
+			var player = world.players[index]
+			if is_instance_valid(player):
+				total += player.health
+				total_max += player.max_health
+				parts.append("P%d %d" % [player.player_index, player.health])
+	if total_max <= 0:
+		return
+	_hp_label.text = "Health  " + "   ".join(parts) if parts.size() > 1 else "Health %d / %d" % [total, total_max]
+	_hp_bar.scale.x = float(total) / float(total_max)
 
 func _on_wave_changed(wave: int) -> void:
 	_wave_label.text = "Wave %d" % wave

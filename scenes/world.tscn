@@ -14,28 +14,6 @@ script = ExtResource("2_ground")
 [node name="Props" type="Node2D" parent="."]
 script = ExtResource("3_props")
 
-[node name="Goal" type="Node2D" parent="."]
-
-[node name="Glow" type="Polygon2D" parent="Goal"]
-color = Color(0.96, 0.90, 0.78, 0.30)
-polygon = PackedVector2Array(-14, -175, 14, -175, 14, 0, -14, 0)
-
-[node name="PillarLeft" type="Polygon2D" parent="Goal"]
-color = Color(0.62, 0.44, 0.35, 1)
-polygon = PackedVector2Array(-34, -175, -14, -175, -14, 0, -34, 0)
-
-[node name="PillarRight" type="Polygon2D" parent="Goal"]
-color = Color(0.62, 0.44, 0.35, 1)
-polygon = PackedVector2Array(14, -175, 34, -175, 34, 0, 14, 0)
-
-[node name="Lintel" type="Polygon2D" parent="Goal"]
-color = Color(0.70, 0.50, 0.39, 1)
-polygon = PackedVector2Array(-42, -200, 42, -200, 42, -175, -42, -175)
-
-[node name="Flag" type="Polygon2D" parent="Goal"]
-color = Color(0.89, 0.76, 0.47, 1)
-polygon = PackedVector2Array(0, -200, 0, -250, 34, -225)
-
 [node name="Creatures" type="Node2D" parent="."]
 
 [node name="Players" type="Node2D" parent="."]

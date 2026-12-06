@@ -1,6 +1,6 @@
 extends Node
 ## SESSION LAYER: mode select, and it owns the two halves of the game.
-##   World = the shared authority (players, creatures, goal, waves, ground).
+##   World = the shared authority (players, creatures, waves, ground).
 ##   View  = one screen's camera and HUD, pointed at the world.
 ## Starting a mode builds the players in the world and binds the view to them.
 ## Restarting reuses the same world and view, so nothing gets rebuilt or rewired.

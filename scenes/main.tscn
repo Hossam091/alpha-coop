@@ -33,7 +33,7 @@ offset_right = 1152.0
 offset_bottom = 300.0
 theme_override_colors/font_color = Color(0.6, 0.64, 0.72, 1)
 theme_override_font_sizes/font_size = 20
-text = "side view  ·  endless path  ·  defend the goal"
+text = "side view  ·  endless path  ·  survive the waves"
 horizontal_alignment = 1
 
 [node name="OptionOne" type="Label" parent="Select"]

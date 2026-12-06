@@ -1,7 +1,7 @@
 extends Node2D
 ## AUTHORITY LAYER - the shared world.
 ##
-## This node owns everything that is true for every player: the ground, the goal,
+## This node owns everything that is true for every player: the ground,
 ## the players, the creatures, the waves, the score. It has no camera, no HUD and
 ## no idea how many screens are looking at it. It is told which range is visible
 ## and it keeps that range built; it exposes state and signals that views read.
@@ -10,15 +10,13 @@ extends Node2D
 ## client keeps a copy that is driven by snapshot(). Nothing here has to move.
 
 signal score_changed(score: int)
-signal goal_changed(hp: int, max_hp: int)
+signal player_health_changed(player_index: int, hp: int, max_hp: int)
 signal wave_changed(wave: int)
 signal game_over(score: int, wave: int)
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 const CREATURE_SCENE: PackedScene = preload("res://scenes/creature.tscn")
-const PLAYER_COLORS: Array = [Color(0.85, 0.25, 0.2), Color(0.25, 0.45, 0.9)]
 
-const GOAL_X: float = 0.0
 const PLAYER_MIN_X: float = 70.0
 const SPAWN_AHEAD: float = 700.0
 const SPAWN_MIN_X: float = 520.0
@@ -28,8 +26,6 @@ var mode: int = 1
 var running: bool = false
 var score: int = 0
 var wave: int = 1
-var goal_max_hp: int = 100
-var goal_hp: int = 100
 var players: Array[Node2D] = []
 
 var _pending_spawns: int = 0
@@ -51,19 +47,16 @@ func start(mode_choice: int) -> void:
 	running = true
 	score = 0
 	wave = 1
-	goal_max_hp = 100
-	goal_hp = 100
 	for i in mode:
 		var player = PLAYER_SCENE.instantiate()
 		player.player_index = i + 1
-		player.hair_color = PLAYER_COLORS[i]
 		player.min_x = PLAYER_MIN_X
-		player.scale = Vector2(1.6, 1.6)
 		player.position = Vector2(PLAYER_START_X + float(i) * 110.0, 0.0)
 		_player_root.add_child(player)
 		players.append(player)
+		player.health_changed.connect(_on_player_health_changed)
+		player.downed.connect(_on_player_downed)
 	score_changed.emit(score)
-	goal_changed.emit(goal_hp, goal_max_hp)
 	wave_changed.emit(wave)
 	_start_wave()
 
@@ -93,7 +86,7 @@ func snapshot() -> Dictionary:
 	var player_states: Array = []
 	for player in players:
 		if is_instance_valid(player):
-			player_states.append({"index": player.player_index, "x": player.position.x})
+			player_states.append({"index": player.player_index, "x": player.position.x, "hp": player.health})
 	var creature_states: Array = []
 	for creature in _creatures.get_children():
 		if is_instance_valid(creature):
@@ -102,8 +95,6 @@ func snapshot() -> Dictionary:
 		"mode": mode,
 		"wave": wave,
 		"score": score,
-		"goal_hp": goal_hp,
-		"goal_max_hp": goal_max_hp,
 		"players": player_states,
 		"creatures": creature_states,
 	}
@@ -147,15 +138,14 @@ func _start_wave() -> void:
 
 func _spawn_creature() -> void:
 	_pending_spawns -= 1
-	var rightmost: float = GOAL_X
+	var rightmost: float = 0.0
 	for player in players:
 		if is_instance_valid(player):
 			rightmost = maxf(rightmost, player.position.x)
 	var creature = CREATURE_SCENE.instantiate()
 	creature.position = Vector2(maxf(rightmost + SPAWN_AHEAD, SPAWN_MIN_X), 0.0)
-	creature.setup(_pick_kind(), GOAL_X)
+	creature.setup(_pick_kind(), 1.0 + 0.12 * float(wave - 1), minf(1.0 + 0.04 * float(wave - 1), 1.6))
 	creature.died.connect(_on_creature_died)
-	creature.reached_goal.connect(_on_creature_reached_goal)
 	_creatures.add_child(creature)
 
 func _pick_kind() -> int:
@@ -174,9 +164,13 @@ func _on_creature_died(creature) -> void:
 	score += int(creature.score_value)
 	score_changed.emit(score)
 
-func _on_creature_reached_goal(creature) -> void:
-	goal_hp = maxi(0, goal_hp - int(creature.goal_damage))
-	goal_changed.emit(goal_hp, goal_max_hp)
-	if goal_hp <= 0 and running:
+func _on_player_health_changed(player_index: int, hp: int, max_hp: int) -> void:
+	player_health_changed.emit(player_index, hp, max_hp)
+
+func _on_player_downed(_player_index: int) -> void:
+	for player in players:
+		if is_instance_valid(player) and not player.down:
+			return
+	if running:
 		running = false
 		game_over.emit(score, wave)

@@ -1,7 +1,7 @@
 # Alpha Co-op
 
 A two-player co-op game, side view: characters run left and right along one endless
-green path and have to stop creatures before they reach the goal.
+green path, fighting creatures that hunt them down. Each player has health; when it hits zero they are down.
 
 This round rebuilt the game from the top-down prototype into a side-view world with an
 endless path, single-player and local two-player modes, and a code layout ready for
@@ -10,8 +10,8 @@ per-device co-op later.
 ## Requirements
 
 - Godot 4.x. Built and tested with **Godot 4.7.2 stable** (GDScript, Compatibility renderer).
-- Nothing else. Every character, the ground, the hills and the HUD are drawn from
-  `Polygon2D` / `ColorRect` shapes, so there are no image files to lose or miss.
+- Nothing else. The ground, the hills and the HUD are drawn from
+  `Polygon2D` / `ColorRect` shapes. The players are pixel sprites in `assets/` (`player1.png`, and `player2.png`, a blue recolour), drawn with nearest-neighbour filtering.
 
 ## How to open it
 
@@ -46,11 +46,10 @@ In game:
 - Side view, camera follows the players. Free left/right movement, no jumping.
 - An endless flat green path: identical ground segments are built around the camera as
   it moves, so it scrolls forever with no seams, no gaps, no pits and no platforms.
-- Creatures come in from the right along the path and walk toward the goal on the left.
+- Creatures come in from the right along the path, walk to the nearest living player and bite. Later waves are bigger, tougher and faster.
   Three placeholder kinds: slime (30 HP, slow), bat (18 HP, fast), goblin (50 HP, tanky).
 - Melee attack with a visible swing arc, a 0.33s cooldown and 100px reach.
-- Every creature that reaches the goal takes 10-15 of its 100 HP. Wave counter, score,
-  goal health bar, game-over screen with restart.
+- Players have 100 HP. HUD shows wave, score and player health. Game over when the player (single player) or both players (two player) are down. R restarts.
 - Single player and local two-player. In local two-player the camera frames both players
   and zooms out a little when they spread apart.
 
@@ -58,7 +57,7 @@ In game:
 
 - No networking yet: two players share one keyboard on one screen, and that mode is a
   local test harness, not the product.
-- No player health and no player death: creatures walk past you, only the goal can lose.
+- No healing, no pickups, no player death animation beyond falling over.
 - No sound, no menu art, no pause, no save. Placeholder shapes, no sprite art, no animation.
 
 ## How the code is split (this is the part that matters for per-device co-op)
@@ -72,10 +71,10 @@ scenes/view.tscn   View   = one screen: one camera + the HUD + the backdrop
 ```
 
 **`scripts/world.gd` (authority layer).** Owns everything that is true for every player:
-the ground, the goal, the players, the creatures, the waves, the score, the goal health.
+the ground, the players (with health), the creatures, the waves, the score.
 It has no camera and no HUD, and it does not know how many screens are looking at it. It
-exposes state through signals (`score_changed`, `goal_changed`, `wave_changed`,
-`game_over`) and through `snapshot()`, a plain dictionary of wave, score, goal HP, player
+exposes state through signals (`score_changed`, `player_health_changed`, `wave_changed`,
+`game_over`) and through `snapshot()`, a plain dictionary of wave, score, player HP, player
 positions and creature positions.
 
 **`scripts/view.gd` + `scripts/camera.gd` (view layer).** One of these per screen. It holds
@@ -102,24 +101,24 @@ player's scene, so nothing has to move out of a player node later.
 project.godot
 scenes/
   main.tscn      session + mode select screen
-  world.tscn     shared world: ground, goal, creatures, players
+  world.tscn     shared world: ground, creatures, players
   view.tscn      one screen: camera, HUD, sky/hills backdrop
   player.tscn    one player (tinted red or blue from world.gd)
   creature.tscn  one creature (colour and stats come from its kind)
 scripts/
   main.gd        mode select, start/restart, game-over wiring
-  world.gd       authority: players, waves, spawning, goal damage, ground window, snapshot
+  world.gd       authority: players, waves, spawning, game over, ground window, snapshot
   view.gd        one screen's camera + HUD, reports the visible range
   camera.gd      follow, fixed height, zoom to fit local players
   ground.gd      endless ground segments
   player.gd      left/right movement, attack
-  creature.gd    walking toward the goal, taking damage, dying
+  creature.gd    chasing the nearest player, biting, taking damage, dying
 ```
 
 ## Where to change things
 
 - **Creature stats**: `KIND_DATA` at the top of `scripts/creature.gd` (health, speed,
-  goal damage, score, colour, size).
+  bite damage, score, colour, size).
 - **Wave size and pacing**: `_start_wave()` and `_pick_kind()` in `scripts/world.gd`.
 - **Where creatures spawn**: `SPAWN_AHEAD` / `SPAWN_MIN_X` in `scripts/world.gd` (they
   spawn this far to the right of the rightmost player).
