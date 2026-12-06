@@ -13,6 +13,8 @@ signal score_changed(score: int)
 signal player_health_changed(player_index: int, hp: int, max_hp: int)
 signal wave_changed(wave: int)
 signal game_over(score: int, wave: int)
+## active, health, max health, phase. The view draws the boss bar from this.
+signal boss_changed(active: bool, hp: int, max_hp: int, phase: int)
 const Sfx = preload("res://scripts/audio.gd")
 
 signal environment_changed(environment: int)
@@ -40,6 +42,9 @@ const BLEND_TIME: float = 0.6
 ## Enemies in the first wave, and how many more each wave after it.
 const WAVE_BASE_ENEMIES: int = 100
 const WAVE_ENEMY_STEP: int = 40
+## Every fifth wave is a boss instead of a crowd.
+const BOSS_EVERY: int = 5
+const BOSS_SCRIPT = preload("res://scripts/boss.gd")
 
 var mode: int = 1
 var running: bool = false
@@ -54,6 +59,7 @@ var _env_bag: Array = []
 var score: int = 0
 var wave: int = 1
 var players: Array[Node2D] = []
+var boss: Node2D = null
 
 var _pending_spawns: int = 0
 var _spawn_timer: float = 0.0
@@ -95,6 +101,8 @@ func stop() -> void:
 		creature.queue_free()
 	for extra in get_tree().get_nodes_in_group("pickups") + get_tree().get_nodes_in_group("projectiles"):
 		extra.queue_free()
+	boss = null
+	boss_changed.emit(false, 0, 0, 1)
 	for player in players:
 		if is_instance_valid(player):
 			player.queue_free()
@@ -256,9 +264,53 @@ func _keep_ground() -> void:
 
 func _start_wave() -> void:
 	Sfx.play_sound("wave", 1.0, -6.0)
+	if wave % BOSS_EVERY == 0:
+		_start_boss_wave()
+		return
 	_pending_spawns = WAVE_BASE_ENEMIES + WAVE_ENEMY_STEP * (wave - 1)
 	_spawn_interval = maxf(0.05, 0.11 - 0.004 * float(wave))
 	_spawn_timer = 0.4
+
+## A boss wave: no ordinary spawning at all until it is dead. The boss is the
+## only thing in the arena, so the fight reads as a fight and not a crowd.
+func _start_boss_wave() -> void:
+	_pending_spawns = 0
+	var rightmost: float = 0.0
+	for player in players:
+		if is_instance_valid(player):
+			rightmost = maxf(rightmost, player.position.x)
+	var node: Node2D = Node2D.new()
+	node.set_script(BOSS_SCRIPT)
+	node.position = Vector2(maxf(rightmost + SPAWN_AHEAD, SPAWN_MIN_X), 0.0)
+	node.players = players
+	node.setup(1.0 + 0.35 * float(wave / BOSS_EVERY - 1))
+	node.died.connect(_on_boss_died)
+	node.health_changed.connect(_on_boss_health_changed)
+	node.phase_changed.connect(_on_boss_phase_changed)
+	boss = node
+	_creatures.add_child(node)
+	boss_changed.emit(true, node.health, node.max_health, node.phase)
+
+func _on_boss_health_changed(hp: int, max_hp: int) -> void:
+	if boss != null:
+		boss_changed.emit(true, hp, max_hp, boss.phase)
+
+func _on_boss_phase_changed(phase: int) -> void:
+	if boss != null:
+		boss_changed.emit(true, boss.health, boss.max_health, phase)
+
+## The reward for killing one: a pile of health, a big score, and the arena goes
+## quiet for a moment before the next wave.
+func _on_boss_died(node) -> void:
+	score += int(node.score_value)
+	score_changed.emit(score)
+	for i in 3:
+		var pickup := Node2D.new()
+		pickup.set_script(PICKUP_SCRIPT)
+		pickup.position = Vector2(node.position.x - 60.0 + float(i) * 60.0, 0.0)
+		add_child(pickup)
+	boss = null
+	boss_changed.emit(false, 0, 0, 1)
 
 func _spawn_creature() -> void:
 	_pending_spawns -= 1
@@ -273,10 +325,41 @@ func _spawn_creature() -> void:
 	creature.died.connect(_on_creature_died)
 	_creatures.add_child(creature)
 
+## Kind mix opens up with the waves: the four new ones arrive between wave 3 and
+## wave 6, and the brute only starts showing up after the first boss.
 func _pick_kind() -> int:
 	if wave <= 1:
 		return 0
-	return 1 if randf() < 0.35 else 0
+	var roll: float = randf()
+	if wave <= 2:
+		return 1 if roll < 0.3 else 0
+	if wave <= 4:
+		if roll < 0.18:
+			return 2
+		if roll < 0.34:
+			return 1
+		return 0
+	if wave <= 7:
+		if roll < 0.14:
+			return 2
+		if roll < 0.28:
+			return 3
+		if roll < 0.42:
+			return 5
+		if roll < 0.56:
+			return 1
+		return 0
+	if roll < 0.13:
+		return 4
+	if roll < 0.26:
+		return 2
+	if roll < 0.39:
+		return 3
+	if roll < 0.52:
+		return 5
+	if roll < 0.65:
+		return 1
+	return 0
 
 func _on_creature_died(creature) -> void:
 	score += int(creature.score_value)

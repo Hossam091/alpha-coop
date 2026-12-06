@@ -27,6 +27,13 @@ var _bound: bool = false
 @onready var _game_over_panel: ColorRect = $HUD/GameOver
 @onready var _game_over_stats: Label = $HUD/GameOver/Stats
 
+## The boss bar is built in code so a boss can be added to the world without a
+## scene change: a backing, a fill, and a name line above it.
+var _boss_root: Control = null
+var _boss_fill: ColorRect = null
+var _boss_name: Label = null
+const BOSS_BAR_WIDTH: float = 620.0
+
 func bind(world_node: Node, indices: Array) -> void:
 	world = world_node
 	follow_indices.clear()
@@ -38,7 +45,10 @@ func bind(world_node: Node, indices: Array) -> void:
 		world.wave_changed.connect(_on_wave_changed)
 		world.environment_changed.connect(_on_environment_changed)
 		world.blend_changed.connect(_on_blend_changed)
+		if world.has_signal("boss_changed"):
+			world.boss_changed.connect(_on_boss_changed)
 		_bound = true
+	_build_boss_bar()
 	_camera.snap_to(_target_points())
 	if _backdrop != null:
 		_backdrop.set_place(world.environment)
@@ -52,6 +62,45 @@ func bind(world_node: Node, indices: Array) -> void:
 	_refresh_health()
 	_on_wave_changed(world.wave)
 	hide_game_over()
+
+func _build_boss_bar() -> void:
+	if _boss_root != null:
+		return
+	var hud: Node = $HUD
+	_boss_root = Control.new()
+	_boss_root.visible = false
+	_boss_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(_boss_root)
+	var back := ColorRect.new()
+	back.color = Color(0.05, 0.03, 0.05, 0.78)
+	back.position = Vector2(1152.0 * 0.5 - BOSS_BAR_WIDTH * 0.5 - 3.0, 40.0)
+	back.size = Vector2(BOSS_BAR_WIDTH + 6.0, 20.0)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_root.add_child(back)
+	_boss_fill = ColorRect.new()
+	_boss_fill.color = Color(0.86, 0.16, 0.22, 1.0)
+	_boss_fill.position = Vector2(1152.0 * 0.5 - BOSS_BAR_WIDTH * 0.5, 43.0)
+	_boss_fill.size = Vector2(BOSS_BAR_WIDTH, 14.0)
+	_boss_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_root.add_child(_boss_fill)
+	_boss_name = Label.new()
+	_boss_name.text = "BOSS"
+	_boss_name.position = Vector2(1152.0 * 0.5 - BOSS_BAR_WIDTH * 0.5, 16.0)
+	_boss_name.add_theme_color_override("font_color", Color(0.98, 0.9, 0.86))
+	_boss_name.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.08))
+	_boss_name.add_theme_constant_override("outline_size", 5)
+	_boss_name.add_theme_font_size_override("font_size", 20)
+	_boss_root.add_child(_boss_name)
+
+func _on_boss_changed(active: bool, hp: int, max_hp: int, phase: int) -> void:
+	_build_boss_bar()
+	_boss_root.visible = active
+	if not active:
+		return
+	var k: float = clampf(float(hp) / float(max(1, max_hp)), 0.0, 1.0)
+	_boss_fill.size.x = BOSS_BAR_WIDTH * k
+	_boss_fill.color = Color(0.86, 0.16, 0.22) if phase < 2 else Color(1.0, 0.55, 0.12)
+	_boss_name.text = "BOSS" if phase < 2 else "BOSS - ENRAGED"
 
 func show_game_over(score: int, wave: int) -> void:
 	_game_over_stats.text = "Score %d     Wave %d" % [score, wave]
