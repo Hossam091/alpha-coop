@@ -14,6 +14,7 @@ var follow_indices: Array[int] = []
 var _bound: bool = false
 
 @onready var _camera: Camera2D = $Camera
+@onready var _backdrop: CanvasLayer = $Backdrop
 @onready var _wave_label: Label = $HUD/WaveLabel
 @onready var _score_label: Label = $HUD/ScoreLabel
 @onready var _hp_label: Label = $HUD/HpLabel
@@ -33,6 +34,8 @@ func bind(world_node: Node, indices: Array) -> void:
 		world.wave_changed.connect(_on_wave_changed)
 		_bound = true
 	_camera.snap_to(_target_points())
+	if _backdrop != null:
+		_backdrop.update_view(_camera.position.x, _camera.zoom.x)
 	_mode_label.text = "Single player" if follow_indices.size() == 1 else "Local co-op (test)"
 	_on_score_changed(world.score)
 	_on_goal_changed(world.goal_hp, world.goal_max_hp)
@@ -54,6 +57,8 @@ func _process(delta: float) -> void:
 		return
 	_camera.follow_points(points, delta)
 	world.set_view_bounds(_camera.visible_left(), _camera.visible_right())
+	if _backdrop != null:
+		_backdrop.update_view(_camera.position.x, _camera.zoom.x)
 
 func _target_points() -> Array:
 	var points: Array = []
