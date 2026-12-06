@@ -5,10 +5,10 @@ extends Control
 ##
 ## It only reads the players, it never changes anything in the world.
 
-const PIP_SIZE: Vector2 = Vector2(22.0, 12.0)
-const PIP_GAP: float = 6.0
+const PIP_SIZE: Vector2 = Vector2(30.0, 16.0)
+const PIP_GAP: float = 7.0
 const GROUP_GAP: float = 12.0
-const ROW_HEIGHT: float = 26.0
+const ROW_HEIGHT: float = 32.0
 const PUNCH_COLOR: Color = Color(0.96, 0.84, 0.42)
 const KICK_COLOR: Color = Color(0.52, 0.82, 0.96)
 const EMPTY_FILL: Color = Color(0.06, 0.06, 0.09, 0.55)

@@ -30,8 +30,11 @@ func _physics_process(delta: float) -> void:
 
 ## Drawn facing right; the node's scale.x flips it to the flight direction.
 func _draw() -> void:
-	draw_rect(Rect2(-48.0, -8.0, 96.0, 16.0), Color(0.35, 0.85, 1.0, 0.22))
-	draw_rect(Rect2(-40.0, -5.0, 80.0, 10.0), Color(0.55, 0.93, 1.0, 0.7))
-	draw_rect(Rect2(-34.0, -2.5, 68.0, 5.0), Color(1.0, 1.0, 1.0, 0.95))
-	draw_circle(Vector2(28.0, 0.0), 10.0, Color(0.6, 0.95, 1.0, 0.45))
-	draw_circle(Vector2(28.0, 0.0), 5.0, Color(1.0, 1.0, 1.0, 0.9))
+	# Thick enough to read at the game's pixel scale against pale sand: a wide soft
+	# halo, a bright cyan body, and a white core down the middle.
+	draw_rect(Rect2(-56.0, -13.0, 112.0, 26.0), Color(0.30, 0.80, 1.0, 0.20))
+	draw_rect(Rect2(-50.0, -9.0, 100.0, 18.0), Color(0.42, 0.90, 1.0, 0.55))
+	draw_rect(Rect2(-44.0, -5.5, 88.0, 11.0), Color(0.72, 0.97, 1.0, 0.85))
+	draw_rect(Rect2(-38.0, -2.5, 76.0, 5.0), Color(1.0, 1.0, 1.0, 0.98))
+	draw_circle(Vector2(34.0, 0.0), 16.0, Color(0.55, 0.93, 1.0, 0.35))
+	draw_circle(Vector2(34.0, 0.0), 8.0, Color(1.0, 1.0, 1.0, 0.95))

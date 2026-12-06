@@ -29,6 +29,10 @@ var _bound: bool = false
 
 ## The boss bar is built in code so a boss can be added to the world without a
 ## scene change: a backing, a fill, and a name line above it.
+## Which build this window is running. If the game feels wrong, this line says
+## whether the fix is actually in the copy he launched.
+const BUILD: String = "2026-12-07d"
+var _build_label: Label = null
 var _boss_root: Control = null
 var _boss_fill: ColorRect = null
 var _boss_name: Label = null
@@ -49,6 +53,7 @@ func bind(world_node: Node, indices: Array) -> void:
 			world.boss_changed.connect(_on_boss_changed)
 		_bound = true
 	_build_boss_bar()
+	_build_build_label()
 	_camera.snap_to(_target_points())
 	if _backdrop != null:
 		_backdrop.set_place(world.environment)
@@ -62,6 +67,19 @@ func bind(world_node: Node, indices: Array) -> void:
 	_refresh_health()
 	_on_wave_changed(world.wave)
 	hide_game_over()
+
+func _build_build_label() -> void:
+	if _build_label != null:
+		return
+	_build_label = Label.new()
+	_build_label.text = "build " + BUILD
+	_build_label.position = Vector2(1152.0 - 210.0, 60.0)
+	_build_label.add_theme_color_override("font_color", Color(0.98, 0.92, 0.86, 0.8))
+	_build_label.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.08))
+	_build_label.add_theme_constant_override("outline_size", 4)
+	_build_label.add_theme_font_size_override("font_size", 14)
+	_build_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$HUD.add_child(_build_label)
 
 func _build_boss_bar() -> void:
 	if _boss_root != null:

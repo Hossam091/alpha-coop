@@ -103,13 +103,11 @@ var _invulnerable: float = 0.0
 var _pulse: float = 0.0
 
 @onready var _sprite: AnimatedSprite2D = $Sprite
-@onready var _slash: Polygon2D = $Slash
 
 func _ready() -> void:
 	health = max_health
 	_build_frames()
 	_sprite.offset = -FRAME_DATA.ANCHOR
-	_slash.visible = false
 	_play("idle")
 
 func _build_frames() -> void:
@@ -203,7 +201,6 @@ func take_damage(amount: int) -> void:
 	health_changed.emit(player_index, health, max_health)
 	if health <= 0:
 		down = true
-		_slash.visible = false
 		charge = 0.0
 		powered = 0.0
 		_sprite.modulate = Color(0.7, 0.7, 0.75, 1.0)
@@ -270,7 +267,6 @@ func _physics_process(delta: float) -> void:
 			_start_finisher()
 		else:
 			_kick()
-	_update_slash()
 	_update_animation(charging, dir)
 	_update_tint(delta)
 
@@ -385,8 +381,6 @@ func _attack() -> void:
 		_next_kick = not _next_kick
 	else:
 		_swing_anim = "attack"
-	_slash.visible = true
-	_slash.scale.x = float(_facing)
 	Sfx.play_sound("swing", randf_range(0.94, 1.08), -10.0)
 	# The chain counts the punch thrown, not the punch that lands: a combo you can
 	# only build by connecting is a combo you cannot practise or feel out.
@@ -399,7 +393,6 @@ func _kick() -> void:
 	_cooldown = attack_cooldown * 1.1
 	_swing_time = 0.14
 	_swing_anim = "kick"
-	_slash.visible = false
 	Sfx.play_sound("swing", randf_range(0.86, 0.98), -7.0)
 	_register_chain(false)
 	_hit_creatures(attack_range + 12.0, int(round(float(attack_damage) * _damage_multiplier())))
@@ -408,7 +401,6 @@ func _kick() -> void:
 ## No chain to build first - the move has to answer the key the moment it is hit.
 func _beam_punch() -> void:
 	_cooldown = attack_cooldown * 1.2
-	_slash.visible = false
 	_start_beam_shot()
 
 ## His four frames play, and the beam leaves the fist on the extension frame.
@@ -417,7 +409,6 @@ func _start_beam_shot() -> void:
 	_swing_time = 0.0
 	_beam_anim = BEAM_ANIM_TIME
 	_beam_fire_in = BEAM_FIRE_TIME
-	_slash.visible = false
 	_play("beampunch")
 	queue_redraw()
 
@@ -437,7 +428,6 @@ func _fire_beam() -> void:
 func _special() -> void:
 	_special_cooldown = special_cooldown
 	_special_time = 0.5
-	_slash.visible = false
 	Sfx.play_sound("beam", randf_range(0.96, 1.04), -3.0)
 	_hit_creatures(special_range, int(round(float(special_damage) * _damage_multiplier())))
 
@@ -470,7 +460,6 @@ func _start_finisher() -> void:
 	_finisher_done = false
 	_swing_time = 0.0
 	_special_time = 0.0
-	_slash.visible = false
 	_cooldown = FINISHER_TIME + FINISHER_RECOVERY
 	_reset_chain()
 	Sfx.play_sound("charge", 1.0, -3.0)
@@ -507,7 +496,3 @@ func _hit_creatures(reach: float, damage: int, all_around: bool = false, silent_
 			creature.take_damage(damage, silent_creature)
 			landed = true
 	return landed
-
-func _update_slash() -> void:
-	if _swing_time <= 0.0:
-		_slash.visible = false
