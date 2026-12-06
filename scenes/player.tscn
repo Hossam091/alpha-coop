@@ -9,8 +9,3 @@ script = ExtResource("1_player")
 texture_filter = 1
 centered = false
 
-[node name="Slash" type="Polygon2D" parent="."]
-position = Vector2(0, -48)
-visible = false
-color = Color(1, 0.93, 0.45, 0.5)
-polygon = PackedVector2Array(32.9, -52.6, 46.5, -41.0, 56.3, -26.1, 61.4, -8.9, 61.4, 8.9, 56.3, 26.1, 46.5, 41.0, 32.9, 52.6, 19.1, 30.5, 27.0, 23.8, 32.7, 15.1, 35.6, 5.2, 35.6, -5.2, 32.7, -15.1, 27.0, -23.8, 19.1, -30.5)
