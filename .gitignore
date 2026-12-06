@@ -1,3 +1,10 @@
 .godot/
 *.tmp
 export.cfg
+
+# ALPHA's own sound files: unverified origin, not cleared for publishing.
+audio/custom/*
+!audio/custom/README.md
+!audio/custom/voice/
+audio/custom/voice/*
+!audio/custom/voice/README.md
