@@ -128,6 +128,12 @@ func take_damage(amount: int) -> void:
 		downed.emit(player_index)
 		queue_redraw()
 
+func heal(amount: int) -> void:
+	if down or health >= max_health:
+		return
+	health = mini(max_health, health + amount)
+	health_changed.emit(player_index, health, max_health)
+
 func _physics_process(delta: float) -> void:
 	if down:
 		return
