@@ -34,10 +34,14 @@ At the start screen:
 
 In game:
 
-| | Move | Attack |
-|---|---|---|
-| Player 1 (red hair) | `A` / `D` | `Space` |
-| Player 2 (blue hair) | `Left` / `Right` | `Enter` (or `/`) |
+| | Move | Attack | Beam | Charge (hold) |
+|---|---|---|---|---|
+| Player 1 (red hair) | `A` / `D` | `Space` | `E` | `Q` |
+| Player 2 (blue hair) | `Left` / `Right` | `Enter` (or `/`) | `Shift` (or `.`) | `Ctrl` (or `,`) |
+
+Holding the move key walks, then runs after 0.6s. Holding charge fills a meter in 1.5s
+(release early and it cancels). When full, the player is powered for 8s: attacks do double
+damage and alternate punch and kick. The bar over the head shows the charge, then the power left.
 
 `R` restarts after the game-over screen. `M` goes back to the mode select.
 
@@ -48,6 +52,7 @@ In game:
   it moves, so it scrolls forever with no seams, no gaps, no pits and no platforms.
 - Creatures come in from the right along the path, walk to the nearest living player and bite. Later waves are bigger, tougher and faster.
   Three placeholder kinds: slime (30 HP, slow), bat (18 HP, fast), goblin (50 HP, tanky).
+- Animated characters (idle, walk, run, punch, kick, beam, charge, knockdown) cut from six sprite sheets into atlases stored as base64 text in `scripts/player_atlas1.gd` and `scripts/player_atlas2.gd` (the web editor cannot upload binary files; decoded at runtime). Frame table is `scripts/player_frames.gd`.
 - Melee attack with a visible swing arc, a 0.33s cooldown and 100px reach.
 - Players have 100 HP. HUD shows wave, score and player health. Game over when the player (single player) or both players (two player) are down. R restarts.
 - Single player and local two-player. In local two-player the camera frames both players
@@ -57,7 +62,7 @@ In game:
 
 - No networking yet: two players share one keyboard on one screen, and that mode is a
   local test harness, not the product.
-- No healing, no pickups, no player death animation beyond falling over.
+- No healing, no pickups, the death pose is a single knockdown frame.
 - No sound, no menu art, no pause, no save. Placeholder shapes, no sprite art, no animation.
 
 ## How the code is split (this is the part that matters for per-device co-op)
